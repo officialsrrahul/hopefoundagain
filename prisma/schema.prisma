@@ -1,0 +1,165 @@
+// This is your Prisma schema file
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Category {
+  WALLET
+  PHONE
+  BAG
+  KEYS
+  DOCUMENTS
+  JEWELRY
+  CLOTHING
+  ELECTRONICS
+  PET
+  OTHER
+}
+
+enum ItemStatus {
+  OPEN
+  CLAIM_PENDING
+  RETURNED
+  CLOSED
+}
+
+enum ClaimStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  MORE_INFO_NEEDED
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  name         String?
+  email        String   @unique
+  passwordHash String?
+  image        String?
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  foundItems     FoundItem[]
+  claims         Claim[]
+  messagesSent   Message[]   @relation("SentMessages")
+  messagesRecv   Message[]   @relation("ReceivedMessages")
+
+  @@index([email])
+}
+
+model FoundItem {
+  id                  String     @id @default(cuid())
+  title               String
+  category            Category
+  publicDescription   String
+  privateDescription  String?
+  generalLocation     String
+  exactLocationHidden String?
+  dateFound           DateTime
+  status              ItemStatus @default(OPEN)
+
+  finderId String
+  finder   User   @relation(fields: [finderId], references: [id], onDelete: Cascade)
+
+  images    ItemImage[]
+  questions VerificationQuestion[]
+  claims    Claim[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+  @@index([generalLocation])
+  @@index([status])
+  @@index([dateFound])
+  @@index([finderId])
+}
+
+model ItemImage {
+  id          String    @id @default(cuid())
+  url         String
+  foundItemId String
+  foundItem   FoundItem @relation(fields: [foundItemId], references: [id], onDelete: Cascade)
+
+  @@index([foundItemId])
+}
+
+model VerificationQuestion {
+  id          String    @id @default(cuid())
+  question    String
+  foundItemId String
+  foundItem   FoundItem @relation(fields: [foundItemId], references: [id], onDelete: Cascade)
+  answers     ClaimAnswer[]
+
+  @@index([foundItemId])
+}
+
+model Claim {
+  id          String      @id @default(cuid())
+  foundItemId String
+  foundItem   FoundItem   @relation(fields: [foundItemId], references: [id], onDelete: Cascade)
+
+  claimantId  String
+  claimant    User        @relation(fields: [claimantId], references: [id], onDelete: Cascade)
+
+  lostLocation  String
+  lostDate      DateTime?
+  description   String
+  proofImageUrl String?
+  status        ClaimStatus @default(PENDING)
+
+  answers  ClaimAnswer[]
+  messages Message[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([foundItemId])
+  @@index([claimantId])
+  @@index([status])
+}
+
+model ClaimAnswer {
+  id         String               @id @default(cuid())
+  claimId    String
+  claim      Claim                @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  questionId String
+  question   VerificationQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer     String
+
+  @@index([claimId])
+  @@index([questionId])
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  claimId    String
+  claim      Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  senderId   String
+  sender     User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId String
+  receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  content    String
+  createdAt  DateTime @default(now())
+
+  @@index([claimId, createdAt])
+  @@index([senderId])
+  @@index([receiverId])
+}
