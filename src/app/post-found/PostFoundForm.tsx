@@ -2,7 +2,7 @@
 
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useRef } from "react";
+import { useState, useRef } from "react";
 
 const CATEGORIES = [
   "WALLET", "PHONE", "BAG", "KEYS", "DOCUMENTS",
@@ -11,16 +11,10 @@ const CATEGORIES = [
 const today = new Date().toISOString().split("T")[0];
 
 export default function PostFoundForm() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
   const router = useRouter();
 
-  useEffect(() => {
-    if (status === "unauthenticated") {
-      router.push("/auth/login?callbackUrl=/post-found");
-    }
-  }, [status, router]);
-
-  const [questions, setQuestions] = useState<string[]>(["?"]);
+  const [questions, setQuestions] = useState<string[]>([""]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -50,6 +44,13 @@ export default function PostFoundForm() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    // Guard: redirect to sign in if not authenticated
+    if (status !== "authenticated") {
+      router.push("/auth/login?callbackUrl=/post-found");
+      return;
+    }
+
     setSubmitting(true);
     setError("");
 
@@ -99,13 +100,7 @@ export default function PostFoundForm() {
     router.push(`/found/${id}?posted=true`);
   }
 
-  if (status === "loading" || status === "unauthenticated") {
-    return (
-      <div className="flex items-center justify-center py-20 text-[var(--color-text-muted)] text-sm">
-        {status === "loading" ? "Loading\u2026" : "Redirecting to sign in\u2026"}
-      </div>
-    );
-  }
+  const isNotLoggedIn = status === "unauthenticated";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -156,7 +151,7 @@ export default function PostFoundForm() {
           name="publicDescription"
           required
           rows={3}
-          placeholder="Describe the item publicly \u2014 colour, general type, condition. Do NOT include identifying details here."
+          placeholder="Describe the item publicly — colour, general type, condition. Do NOT include identifying details here."
           className={`${inputCls} resize-none`}
         />
       </div>
@@ -207,7 +202,7 @@ export default function PostFoundForm() {
                   className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 text-xs flex items-center justify-center hover:bg-black/80"
                   aria-label="Remove image"
                 >
-                  \u00d7
+                  ×
                 </button>
               </div>
             ))}
@@ -239,7 +234,7 @@ export default function PostFoundForm() {
                   className="px-2 text-[var(--color-text-muted)] hover:text-[var(--color-error)] transition-colors text-lg leading-none"
                   aria-label="Remove question"
                 >
-                  \u00d7
+                  ×
                 </button>
               )}
             </div>
@@ -263,13 +258,24 @@ export default function PostFoundForm() {
         </p>
       )}
 
+      {/* Not logged in banner */}
+      {isNotLoggedIn && (
+        <p className="text-sm text-[var(--color-warning)] bg-[var(--color-warning-highlight)] rounded-lg px-3 py-2">
+          You need to{" "}
+          <a href="/auth/login?callbackUrl=/post-found" className="font-semibold underline">
+            sign in
+          </a>{" "}
+          before posting. Your form data will be kept.
+        </p>
+      )}
+
       {/* Submit */}
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || status === "loading"}
         className="w-full py-3 rounded-xl bg-[var(--color-primary)] text-white font-semibold hover:bg-[var(--color-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
       >
-        {submitting ? "Posting\u2026" : "Post Found Item"}
+        {submitting ? "Posting…" : status === "loading" ? "Loading…" : "Post Found Item"}
       </button>
     </form>
   );
