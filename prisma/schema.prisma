@@ -1,5 +1,5 @@
-// This is your Prisma schema file
-// Learn more: https://pris.ly/d/prisma-schema
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
   provider = "prisma-client-js"
@@ -10,7 +10,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ─── Enums ────────────────────────────────────────────────────────────────────
+// ─── Enums ───────────────────────────────────────────────────────────────────
 
 enum Role {
   USER
@@ -44,7 +44,7 @@ enum ClaimStatus {
   MORE_INFO_NEEDED
 }
 
-// ─── Models ───────────────────────────────────────────────────────────────────
+// ─── Models ──────────────────────────────────────────────────────────────────
 
 model User {
   id           String   @id @default(cuid())
@@ -56,12 +56,14 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  foundItems     FoundItem[]
-  claims         Claim[]
-  messagesSent   Message[]   @relation("SentMessages")
-  messagesRecv   Message[]   @relation("ReceivedMessages")
+  foundItems   FoundItem[]
+  claims       Claim[]
+  messagesSent Message[]   @relation("SentMessages")
+  messagesRecv Message[]   @relation("ReceivedMessages")
 
-  @@index([email])
+  // NextAuth.js required relations
+  accounts     Account[]
+  sessions     Session[]
 }
 
 model FoundItem {
@@ -76,7 +78,7 @@ model FoundItem {
   status              ItemStatus @default(OPEN)
 
   finderId String
-  finder   User   @relation(fields: [finderId], references: [id], onDelete: Cascade)
+  finder   User   @relation(fields: [finderId], references: [id])
 
   images    ItemImage[]
   questions VerificationQuestion[]
@@ -85,9 +87,10 @@ model FoundItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Performance indexes for search
   @@index([category])
-  @@index([generalLocation])
   @@index([status])
+  @@index([generalLocation])
   @@index([dateFound])
   @@index([finderId])
 }
@@ -97,8 +100,6 @@ model ItemImage {
   url         String
   foundItemId String
   foundItem   FoundItem @relation(fields: [foundItemId], references: [id], onDelete: Cascade)
-
-  @@index([foundItemId])
 }
 
 model VerificationQuestion {
@@ -107,17 +108,15 @@ model VerificationQuestion {
   foundItemId String
   foundItem   FoundItem @relation(fields: [foundItemId], references: [id], onDelete: Cascade)
   answers     ClaimAnswer[]
-
-  @@index([foundItemId])
 }
 
 model Claim {
-  id          String      @id @default(cuid())
+  id          String   @id @default(cuid())
   foundItemId String
-  foundItem   FoundItem   @relation(fields: [foundItemId], references: [id], onDelete: Cascade)
+  foundItem   FoundItem @relation(fields: [foundItemId], references: [id])
 
-  claimantId  String
-  claimant    User        @relation(fields: [claimantId], references: [id], onDelete: Cascade)
+  claimantId String
+  claimant   User   @relation(fields: [claimantId], references: [id])
 
   lostLocation  String
   lostDate      DateTime?
@@ -137,29 +136,66 @@ model Claim {
 }
 
 model ClaimAnswer {
-  id         String               @id @default(cuid())
+  id         String @id @default(cuid())
   claimId    String
-  claim      Claim                @relation(fields: [claimId], references: [id], onDelete: Cascade)
-  questionId String
-  question   VerificationQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  answer     String
+  claim      Claim  @relation(fields: [claimId], references: [id], onDelete: Cascade)
 
-  @@index([claimId])
-  @@index([questionId])
+  questionId String
+  question   VerificationQuestion @relation(fields: [questionId], references: [id])
+
+  answer String
 }
 
 model Message {
-  id         String   @id @default(cuid())
-  claimId    String
-  claim      Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  id       String @id @default(cuid())
+  claimId  String
+  claim    Claim  @relation(fields: [claimId], references: [id])
+
   senderId   String
-  sender     User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  sender     User   @relation("SentMessages", fields: [senderId], references: [id])
+
   receiverId String
-  receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
-  content    String
-  createdAt  DateTime @default(now())
+  receiver   User   @relation("ReceivedMessages", fields: [receiverId], references: [id])
+
+  content   String
+  createdAt DateTime @default(now())
 
   @@index([claimId, createdAt])
-  @@index([senderId])
-  @@index([receiverId])
+}
+
+// ─── NextAuth.js required models ─────────────────────────────────────────────
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
 }

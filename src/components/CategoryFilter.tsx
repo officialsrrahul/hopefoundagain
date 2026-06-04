@@ -1,49 +1,63 @@
-'use client'
+'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
+import { useTransition } from 'react';
+import { Category } from '@prisma/client';
 
-const CATEGORIES = [
-  { value: '', label: 'All' },
-  { value: 'WALLET', label: 'Wallet' },
-  { value: 'PHONE', label: 'Phone' },
-  { value: 'BAG', label: 'Bag' },
-  { value: 'KEYS', label: 'Keys' },
-  { value: 'DOCUMENTS', label: 'Documents' },
-  { value: 'JEWELRY', label: 'Jewelry' },
-  { value: 'CLOTHING', label: 'Clothing' },
-  { value: 'ELECTRONICS', label: 'Electronics' },
-  { value: 'PET', label: 'Pet' },
-  { value: 'OTHER', label: 'Other' },
-]
+const CATEGORIES: { value: Category; label: string; emoji: string }[] = [
+  { value: 'WALLET', label: 'Wallet', emoji: '👛' },
+  { value: 'PHONE', label: 'Phone', emoji: '📱' },
+  { value: 'BAG', label: 'Bag', emoji: '🎒' },
+  { value: 'KEYS', label: 'Keys', emoji: '🔑' },
+  { value: 'DOCUMENTS', label: 'Documents', emoji: '📄' },
+  { value: 'JEWELRY', label: 'Jewelry', emoji: '💍' },
+  { value: 'CLOTHING', label: 'Clothing', emoji: '👕' },
+  { value: 'ELECTRONICS', label: 'Electronics', emoji: '💻' },
+  { value: 'PET', label: 'Pet', emoji: '🐾' },
+  { value: 'OTHER', label: 'Other', emoji: '📦' },
+];
 
-export default function CategoryFilter() {
-  const router = useRouter()
-  const searchParams = useSearchParams()
-  const current = searchParams.get('category') ?? ''
+export default function CategoryFilter({ selected }: { selected?: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [isPending, startTransition] = useTransition();
 
-  const handleChange = (value: string) => {
-    const params = new URLSearchParams(searchParams.toString())
-    if (value) params.set('category', value)
-    else params.delete('category')
-    params.delete('page')
-    router.push(`/found?${params.toString()}`)
+  function select(value: Category | '') {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) params.set('category', value);
+    else params.delete('category');
+    params.delete('page');
+    startTransition(() => router.push(`${pathname}?${params.toString()}`));
   }
 
   return (
     <div className="flex flex-wrap gap-2">
-      {CATEGORIES.map((cat) => (
+      <button
+        onClick={() => select('')}
+        disabled={isPending}
+        className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+          !selected
+            ? 'bg-[var(--color-primary)] text-white'
+            : 'bg-[var(--color-surface)] text-[var(--color-text-muted)] border border-[var(--color-border)] hover:bg-[var(--color-surface-offset)]'
+        }`}
+      >
+        All
+      </button>
+      {CATEGORIES.map(({ value, label, emoji }) => (
         <button
-          key={cat.value}
-          onClick={() => handleChange(cat.value)}
-          className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors duration-150 ${
-            current === cat.value
-              ? 'bg-teal-600 text-white border-teal-600'
-              : 'bg-white text-gray-600 border-gray-300 hover:border-teal-400 hover:text-teal-600'
+          key={value}
+          onClick={() => select(value)}
+          disabled={isPending}
+          className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+            selected === value
+              ? 'bg-[var(--color-primary)] text-white'
+              : 'bg-[var(--color-surface)] text-[var(--color-text-muted)] border border-[var(--color-border)] hover:bg-[var(--color-surface-offset)]'
           }`}
         >
-          {cat.label}
+          {emoji} {label}
         </button>
       ))}
     </div>
-  )
+  );
 }
