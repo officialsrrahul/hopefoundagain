@@ -1,4 +1,3 @@
-// Cloudinary upload helper — Phase 2 will use this fully
 import { v2 as cloudinary } from 'cloudinary'
 
 cloudinary.config({
@@ -7,18 +6,23 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 })
 
-export async function uploadImage(
-  file: string, // base64 or URL
-  folder: string = 'hopefoundagain'
-): Promise<string> {
-  const result = await cloudinary.uploader.upload(file, {
-    folder,
-    resource_type: 'image',
-    transformation: [{ quality: 'auto', fetch_format: 'auto' }],
-  })
-  return result.secure_url
-}
+export async function uploadToCloudinary(file: File): Promise<string> {
+  const arrayBuffer = await file.arrayBuffer()
+  const buffer = Buffer.from(arrayBuffer)
 
-export async function deleteImage(publicId: string): Promise<void> {
-  await cloudinary.uploader.destroy(publicId)
+  return new Promise((resolve, reject) => {
+    cloudinary.uploader
+      .upload_stream(
+        {
+          folder: 'hopefoundagain',
+          resource_type: 'image',
+          transformation: [{ width: 1200, height: 900, crop: 'limit', quality: 'auto', fetch_format: 'auto' }],
+        },
+        (error, result) => {
+          if (error || !result) return reject(error ?? new Error('Upload failed'))
+          resolve(result.secure_url)
+        }
+      )
+      .end(buffer)
+  })
 }
