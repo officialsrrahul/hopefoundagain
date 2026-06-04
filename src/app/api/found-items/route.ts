@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { createFoundItemSchema } from '@/lib/validators';
 import { Category, ItemStatus } from '@prisma/client';
 
-// GET /api/found-items — public, paginated, filterable
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const category = searchParams.get('category') as Category | null;
@@ -57,17 +55,11 @@ export async function GET(req: NextRequest) {
     prisma.foundItem.count({ where }),
   ]);
 
-  return NextResponse.json({
-    items,
-    total,
-    page,
-    totalPages: Math.ceil(total / limit),
-  });
+  return NextResponse.json({ items, total, page, totalPages: Math.ceil(total / limit) });
 }
 
-// POST /api/found-items — requires auth
 export async function POST(req: NextRequest) {
-  const session = await getServerSession(authOptions);
+  const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -79,38 +71,21 @@ export async function POST(req: NextRequest) {
   }
 
   const {
-    title,
-    category,
-    generalLocation,
-    exactLocationHidden,
-    dateFound,
-    publicDescription,
-    privateDescription,
-    imageUrls,
-    verificationQuestions,
+    title, category, generalLocation, exactLocationHidden,
+    dateFound, publicDescription, privateDescription,
+    imageUrls, verificationQuestions,
   } = parsed.data;
 
   const item = await prisma.foundItem.create({
     data: {
-      title,
-      category,
-      generalLocation,
-      exactLocationHidden,
+      title, category, generalLocation, exactLocationHidden,
       dateFound: new Date(dateFound),
-      publicDescription,
-      privateDescription,
+      publicDescription, privateDescription,
       finderId: session.user.id,
-      images: {
-        create: imageUrls.map((url: string) => ({ url })),
-      },
-      questions: {
-        create: verificationQuestions.map((q: string) => ({ question: q })),
-      },
+      images: { create: imageUrls.map((url: string) => ({ url })) },
+      questions: { create: verificationQuestions.map((q: string) => ({ question: q })) },
     },
-    include: {
-      images: true,
-      questions: true,
-    },
+    include: { images: true, questions: true },
   });
 
   return NextResponse.json(item, { status: 201 });

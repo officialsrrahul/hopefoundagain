@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { auth } from '@/lib/auth';
 import FoundItemForm from '@/components/FoundItemForm';
 
 export const metadata: Metadata = {
@@ -10,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PostFoundPage() {
-  const session = await getServerSession(authOptions);
+  const session = await auth();
   if (!session) redirect('/auth/signin?callbackUrl=/post-found');
 
   return (
@@ -19,7 +18,8 @@ export default async function PostFoundPage() {
         <div className="mb-8">
           <h1 className="text-2xl font-bold text-[var(--color-text)] mb-2">Post a Found Item</h1>
           <p className="text-[var(--color-text-muted)]">
-            Help someone find what they've lost. Add public details and set verification questions — private details stay hidden.
+            Help someone find what they&apos;ve lost. Add public details and set verification
+            questions — private details stay hidden.
           </p>
         </div>
         <FoundItemForm />

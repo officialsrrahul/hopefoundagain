@@ -1,18 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { updateFoundItemSchema } from '@/lib/validators';
 
 type Params = { params: { id: string } };
 
-// GET /api/found-items/:id — public (hides private fields)
 export async function GET(_req: NextRequest, { params }: Params) {
   const item = await prisma.foundItem.findUnique({
     where: { id: params.id },
     include: {
       images: { select: { id: true, url: true } },
-      questions: { select: { id: true, question: true } }, // never include answers here
+      questions: { select: { id: true, question: true } },
       finder: { select: { id: true, name: true, image: true } },
       _count: { select: { claims: true } },
     },
@@ -20,7 +18,6 @@ export async function GET(_req: NextRequest, { params }: Params) {
 
   if (!item) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  // Strip private fields before returning
   const { exactLocationHidden, privateDescription, finderId, ...publicItem } = item as typeof item & {
     exactLocationHidden?: string | null;
     privateDescription?: string | null;
@@ -33,9 +30,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
   return NextResponse.json(publicItem);
 }
 
-// PATCH /api/found-items/:id — finder only
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const session = await getServerSession(authOptions);
+  const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -52,17 +48,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 422 });
   }
 
-  const updated = await prisma.foundItem.update({
-    where: { id: params.id },
-    data: parsed.data,
-  });
-
+  const updated = await prisma.foundItem.update({ where: { id: params.id }, data: parsed.data });
   return NextResponse.json(updated);
 }
 
-// DELETE /api/found-items/:id — finder or admin only
 export async function DELETE(_req: NextRequest, { params }: Params) {
-  const session = await getServerSession(authOptions);
+  const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

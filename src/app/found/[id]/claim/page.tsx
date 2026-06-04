@@ -1,7 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { Metadata } from 'next';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import ClaimForm from '@/components/ClaimForm';
 import { ItemStatus } from '@prisma/client';
@@ -13,22 +12,19 @@ export const metadata: Metadata = {
 };
 
 export default async function SubmitClaimPage({ params }: Props) {
-  const session = await getServerSession(authOptions);
+  const session = await auth();
   if (!session) redirect(`/auth/signin?callbackUrl=/found/${params.id}/claim`);
 
   const item = await prisma.foundItem.findUnique({
     where: { id: params.id },
-    include: {
-      questions: { select: { id: true, question: true } },
-    },
+    include: { questions: { select: { id: true, question: true } } },
   });
 
   if (!item || item.status === ItemStatus.CLOSED || item.status === ItemStatus.RETURNED) {
     notFound();
   }
 
-  // Prevent finder from claiming their own item
-  if (item.finderId === session.user.id) {
+  if (item.finderId === session!.user!.id) {
     redirect(`/found/${params.id}`);
   }
 
