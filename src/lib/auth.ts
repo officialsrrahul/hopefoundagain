@@ -1,6 +1,7 @@
 import NextAuth from 'next-auth'
 import { PrismaAdapter } from '@auth/prisma-adapter'
 import Credentials from 'next-auth/providers/credentials'
+import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 
@@ -32,9 +33,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         if (!user || !user.passwordHash) return null
 
-        // TODO Phase 2: add bcrypt password comparison
-        // const valid = await bcrypt.compare(parsed.data.password, user.passwordHash)
-        // if (!valid) return null
+        const valid = await bcrypt.compare(parsed.data.password, user.passwordHash)
+        if (!valid) return null
 
         return { id: user.id, email: user.email, name: user.name, image: user.image }
       },
