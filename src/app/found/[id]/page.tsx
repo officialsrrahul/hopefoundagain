@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { ItemStatus, Category } from '@prisma/client';
 
-type Props = { params: { id: string } };
+type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
   const item = await prisma.foundItem.findUnique({
-    where: { id: params.id },
+    where: { id },
     select: { title: true, generalLocation: true },
   });
   if (!item) return { title: 'Not Found' };
@@ -40,8 +41,10 @@ const STATUS_LABELS: Record<ItemStatus, { label: string; color: string }> = {
 };
 
 export default async function FoundItemDetailPage({ params }: Props) {
+  const { id } = await params;
+
   const item = await prisma.foundItem.findUnique({
-    where: { id: params.id },
+    where: { id },
     include: {
       images: true,
       questions: { select: { id: true, question: true } },
@@ -114,7 +117,7 @@ export default async function FoundItemDetailPage({ params }: Props) {
           <section className="bg-[var(--color-surface)] rounded-xl p-5 mb-6">
             <h2 className="text-base font-semibold text-[var(--color-text)] mb-3">Verification Questions</h2>
             <p className="text-sm text-[var(--color-text-muted)] mb-4">
-              You'll need to answer {item.questions.length} question{item.questions.length > 1 ? 's' : ''} to prove ownership.
+              You&apos;ll need to answer {item.questions.length} question{item.questions.length > 1 ? 's' : ''} to prove ownership.
             </p>
             <ol className="list-decimal list-inside space-y-2 text-sm text-[var(--color-text)]">
               {item.questions.map((q) => (
