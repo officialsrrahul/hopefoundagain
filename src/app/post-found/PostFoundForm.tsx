@@ -45,7 +45,6 @@ export default function PostFoundForm() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    // Guard: redirect to sign in if not authenticated
     if (status !== "authenticated") {
       router.push("/auth/login?callbackUrl=/post-found");
       return;
@@ -71,16 +70,18 @@ export default function PostFoundForm() {
       imageUrls = urls;
     }
 
+    const filteredQuestions = questions.filter((q) => q.trim() !== "");
+
     const payload = {
       title: data.get("title"),
       category: data.get("category"),
       generalLocation: data.get("generalLocation"),
-      exactLocationHidden: data.get("exactLocation") || null,
+      exactLocationHidden: data.get("exactLocation") || undefined,
       dateFound: data.get("dateFound"),
       publicDescription: data.get("publicDescription"),
-      privateDescription: data.get("privateDescription") || null,
+      privateDescription: data.get("privateDescription") || undefined,
       imageUrls,
-      questions: questions.filter((q) => q.trim() !== ""),
+      verificationQuestions: filteredQuestions, // ← must match Zod schema key
     };
 
     const res = await fetch("/api/found-items", {
@@ -91,13 +92,20 @@ export default function PostFoundForm() {
 
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body.error ?? "Something went wrong. Please try again.");
+      // Handle Zod 422 validation errors (body.error is an object, not a string)
+      if (typeof body.error === "object" && body.error !== null) {
+        const fieldErrors = body.error.fieldErrors as Record<string, string[]>;
+        const firstError = Object.values(fieldErrors).flat()[0];
+        setError(firstError ?? "Validation failed. Please check your inputs.");
+      } else {
+        setError(body.error ?? "Something went wrong. Please try again.");
+      }
       setSubmitting(false);
       return;
     }
 
-    const { id } = await res.json();
-    router.push(`/found/${id}?posted=true`);
+    const item = await res.json();
+    router.push(`/found/${item.id}?posted=true`);
   }
 
   const isNotLoggedIn = status === "unauthenticated";
